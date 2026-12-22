@@ -1,0 +1,6 @@
+{
+  "name": "Wrap Up of 2026",
+  "description": "A private, handwritten yearbook-inspired year-end feedback diary to share with friends before stepping into 2027.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

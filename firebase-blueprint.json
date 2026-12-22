@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "Submission": {
+      "title": "Submission",
+      "description": "A private year-end feedback entry written by a friend and readable only by the administrator.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase Auth UID matching the document ID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Friend's entered display name from the welcome page."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified Google account email sourced from Firebase Auth token."
+        },
+        "goodThings": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000,
+          "description": "Response to Card 1: The Good Things."
+        },
+        "dislikes": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000,
+          "description": "Response to Card 2: The Honest Truth."
+        },
+        "improvements2027": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000,
+          "description": "Response to Card 3: A Better Me in 2027."
+        },
+        "additionalMessage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 3000,
+          "description": "Optional response to Card 4: One Last Message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned Firestore timestamp (request.time)."
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "goodThings",
+        "dislikes",
+        "improvements2027",
+        "additionalMessage",
+        "createdAt"
+      ]
+    },
+    "SubmissionReceipt": {
+      "title": "SubmissionReceipt",
+      "description": "Minimal non-sensitive marker proving a Google account has already submitted feedback, preventing duplicate submissions without exposing submission contents.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase Auth UID matching the document ID."
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned Firestore timestamp (request.time)."
+        }
+      },
+      "required": [
+        "uid",
+        "submittedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed administrator grant document (client read/write denied).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        }
+      },
+      "required": [
+        "uid",
+        "email"
+      ]
+    }
+  },
+  "firestore": {
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Private feedback entries keyed by submitter UID. Create-only by verified owner atomically with a receipt; read/list/delete strictly restricted to the administrator."
+    },
+    "/receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/SubmissionReceipt" },
+      "description": "Submission completion receipts keyed by submitter UID. Readable by owner or admin; created atomically with the matching submission."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted administrator lookup table managed solely outside client SDKs."
+    }
+  }
+}

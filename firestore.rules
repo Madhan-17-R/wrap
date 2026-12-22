@@ -1,0 +1,133 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared hardened primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.size() >= 3
+        && request.auth.token.email.size() <= 254;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && (
+          request.auth.token.email.lower() == 'madhankumaran1710@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    // ---- Entity validation blueprints (synced with firebase-blueprint.json) ----
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'uid',
+          'name',
+          'email',
+          'goodThings',
+          'dislikes',
+          'improvements2027',
+          'additionalMessage',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'name',
+          'email',
+          'goodThings',
+          'dislikes',
+          'improvements2027',
+          'additionalMessage',
+          'createdAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.email == request.auth.token.email
+        && data.goodThings is string
+        && data.goodThings.size() >= 1
+        && data.goodThings.size() <= 3000
+        && data.dislikes is string
+        && data.dislikes.size() >= 1
+        && data.dislikes.size() <= 3000
+        && data.improvements2027 is string
+        && data.improvements2027.size() >= 1
+        && data.improvements2027.size() <= 3000
+        && data.additionalMessage is string
+        && data.additionalMessage.size() <= 3000
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isValidReceipt(data) {
+      return data.keys().hasAll(['uid', 'submittedAt'])
+        && data.keys().hasOnly(['uid', 'submittedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.submittedAt is timestamp
+        && data.submittedAt == request.time;
+    }
+
+    // ---- Submissions: private diary responses ----
+    // Friends can create their own submission exactly once (doc ID == uid) atomically with a receipt.
+    // Only the verified administrator may read, list, or delete submissions.
+    match /submissions/{submissionId} {
+      allow get: if isAdmin() && isValidId(submissionId);
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(submissionId)
+        && submissionId == request.auth.uid
+        && isValidSubmission(incoming())
+        && !exists(/databases/$(database)/documents/submissions/$(submissionId))
+        && existsAfter(/databases/$(database)/documents/receipts/$(submissionId));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(submissionId);
+    }
+
+    // ---- Receipts: non-sensitive duplicate-prevention markers ----
+    // Owners may check whether their own Google account has already submitted without exposing responses.
+    match /receipts/{receiptId} {
+      allow get: if isSignedIn() && isValidId(receiptId) && (receiptId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(receiptId)
+        && receiptId == request.auth.uid
+        && isValidReceipt(incoming())
+        && !exists(/databases/$(database)/documents/receipts/$(receiptId))
+        && existsAfter(/databases/$(database)/documents/submissions/$(receiptId));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(receiptId);
+    }
+
+    // ---- Admins: strictly server/console managed ----
+    match /admins/{adminUid} {
+      allow read, write: if false;
+    }
+  }
+}
